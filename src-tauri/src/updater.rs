@@ -17,7 +17,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const PINNED_TINYASR_COMMIT: &str = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
 const TINYASR_REPO_URL: &str = "https://github.com/dkaraush/tinyasr";
 const FFMPEG_RELEASE_API: &str = "https://api.github.com/repos/GyanD/codexffmpeg/releases/latest";
-const KADRO_RELEASES_API: &str = "https://api.github.com/repos/arshambh/Kadro/releases?per_page=10";
+const TINYASR_BIN_RAW_BASE: &str =
+    "https://raw.githubusercontent.com/arshambh/Kadro/tinyasr-bin";
 const TINYASR_COMMIT_API: &str = "https://api.github.com/repos/dkaraush/tinyasr/commits?path=src&per_page=1";
 const HF_MODELS_TREE_API: &str =
     "https://huggingface.co/api/models/TelegramMessenger/TinyASR/tree/main/models";
@@ -603,46 +604,29 @@ where
     fs::create_dir_all(core_dir)
         .map_err(|e| format!("Failed to create core directory {}: {e}", core_dir.display()))?;
 
+    let url = format!("{TINYASR_BIN_RAW_BASE}/{asset_name}");
+    let version_url = format!("{TINYASR_BIN_RAW_BASE}/tinyasr_version.txt");
+
     on_progress(ProgressEvent {
         stage: "tinyasr".to_string(),
         percent: 5.0,
-        message: "Checking pre-built tinyasr releases...".to_string(),
+        message: "Checking tinyasr-bin branch...".to_string(),
         detail: Some(asset_name.to_string()),
         speed_mbps: None,
         eta_seconds: None,
     });
 
-    let releases = fetch_json(KADRO_RELEASES_API, 15)?;
-    let list = releases
-        .as_array()
-        .ok_or_else(|| "Unexpected GitHub releases response".to_string())?;
-
-    let mut found: Option<(String, String, u64)> = None;
-    for rel in list {
-        let tag = rel.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
-        if !tag.starts_with("tinyasr-") {
-            continue;
-        }
-        if let Some(assets) = rel.get("assets").and_then(|v| v.as_array()) {
-            for asset in assets {
-                let name = asset.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                if name.eq_ignore_ascii_case(asset_name)
-                    && let Some(url) = asset.get("browser_download_url").and_then(|v| v.as_str())
-                {
-                    let sz = asset.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-                    found = Some((tag.to_string(), url.to_string(), sz));
-                    break;
-                }
-            }
-        }
-        if found.is_some() {
-            break;
-        }
-    }
-
-    let (tag, url, size_hint) = found.ok_or_else(|| {
-        format!("No pre-built {asset_name} release found yet. Run the GitHub Actions workflow 'Build tinyasr Shared Library' first.")
-    })?;
+    let tag = http_agent(12)
+        .get(&version_url)
+        .header("User-Agent", "Kadro/0.1")
+        .call()
+        .ok()
+        .and_then(|r| r.into_body().read_to_string().ok())
+        .map(|s| {
+            let trimmed = s.trim();
+            format!("tinyasr-{}", &trimmed[..trimmed.len().min(7)])
+        })
+        .unwrap_or_else(|| "tinyasr-latest".to_string());
 
     logger.info(
         "tinyasr",
@@ -655,14 +639,14 @@ where
         .get(&url)
         .header("User-Agent", "Kadro/0.1")
         .call()
-        .map_err(|e| format!("Failed downloading {asset_name}: {e}"))?;
+        .map_err(|e| format!("Failed downloading {asset_name} from tinyasr-bin: {e}"))?;
 
     let total_bytes = resp
         .headers()
         .get("content-length")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(size_hint);
+        .unwrap_or(0);
 
     let tmp_path = core_dir.join(format!("{local_name}.new"));
     let dst_path = core_dir.join(local_name);

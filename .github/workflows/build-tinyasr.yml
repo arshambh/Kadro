@@ -18,22 +18,22 @@ jobs:
     steps:
       - name: Check latest tinyasr src/ commit
         id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           SHA=$(curl -fsSL -H "User-Agent: Kadro-CI" \
             "https://api.github.com/repos/dkaraush/tinyasr/commits?path=src&per_page=1" \
             | jq -r '.[0].sha')
           SHORT_SHA="${SHA:0:7}"
-          TAG="tinyasr-${SHORT_SHA}"
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
-          if gh release view "${TAG}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists; skipping build."
+          CURRENT=$(curl -fsSL \
+            "https://raw.githubusercontent.com/${{ github.repository }}/tinyasr-bin/tinyasr_version.txt" 2>/dev/null | tr -d '[:space:]' || echo "")
+
+          if [ "${CURRENT}" = "${SHA}" ]; then
+            echo "tinyasr-bin is already at ${SHORT_SHA}; skipping build."
             echo "should_build=false" >> "$GITHUB_OUTPUT"
           else
-            echo "New tinyasr src/ commit found: ${TAG}; building shared libraries."
+            echo "New tinyasr src/ commit found: ${SHORT_SHA} (current: ${CURRENT:-none}); building shared libraries."
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -88,22 +88,32 @@ jobs:
           name: ${{ matrix.artifact }}
           path: dist/*
 
-  release:
+  publish:
     needs: [check-upstream, build]
     runs-on: ubuntu-latest
     steps:
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
-          path: release-assets
+          path: bin-assets
           merge-multiple: true
 
-      - name: Create GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Checkout tinyasr-bin branch
+        uses: actions/checkout@v4
+        with:
+          ref: tinyasr-bin
+          path: target-branch
+
+      - name: Update tinyasr-bin branch
         run: |
-          TAG="tinyasr-${{ needs.check-upstream.outputs.short_sha }}"
-          gh release create "${TAG}" release-assets/* \
-            --repo "${{ github.repository }}" \
-            --title "tinyasr Engine ${TAG}" \
-            --notes "Automated pre-built tinyasr shared libraries (C API) compiled from dkaraush/tinyasr @ ${{ needs.check-upstream.outputs.sha }}."
+          cp bin-assets/* target-branch/
+          cd target-branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No binary changes to commit."
+          else
+            git commit -m "Update tinyasr binaries to ${{ needs.check-upstream.outputs.short_sha }}"
+            git push origin tinyasr-bin
+          fi

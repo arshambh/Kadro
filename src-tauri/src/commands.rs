@@ -234,6 +234,11 @@ pub async fn download_ffmpeg_bundle(
 }
 
 #[tauri::command]
+pub fn restart_app(app: AppHandle) {
+    app.restart();
+}
+
+#[tauri::command]
 pub async fn download_tinyasr_bundle(
     app: AppHandle,
     state: State<'_, AppState>,

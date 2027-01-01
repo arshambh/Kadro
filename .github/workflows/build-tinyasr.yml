@@ -3,6 +3,10 @@ name: Build tinyasr Shared Library
 on:
   schedule:
     - cron: "0 4 * * *" # Daily check at 04:00 UTC
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-tinyasr.yml"
   workflow_dispatch:
 
 permissions:

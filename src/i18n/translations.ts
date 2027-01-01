@@ -147,6 +147,8 @@ export interface Translations {
   ffmpegInstalledMsg: (tag: string) => string;
   startingTranscribe: string;
   rasterizingStrips: string;
+  restartNow: string;
+  tinyasrUpdatedMsg: (tag: string) => string;
   langToggleText: string;
 
   // Portable Storage & Read-Only Warning
@@ -432,6 +434,8 @@ const en: Translations = {
   ffmpegInstalledMsg: (tag) => `FFmpeg & FFprobe ${tag} installed in core/ folder.`,
   startingTranscribe: "Starting transcription...",
   rasterizingStrips: "Rasterizing subtitle PNG strips (WebView shaping)...",
+  restartNow: "Restart Now",
+  tinyasrUpdatedMsg: (tag) => `tinyasr (${tag}) updated in core/. Restart Kadro to apply the new engine.`,
   langToggleText: "فارسی",
 
   portableStorageTitle: "Portable Storage Paths",
@@ -715,6 +719,8 @@ const fa: Translations = {
   ffmpegInstalledMsg: (tag) => `FFmpeg & FFprobe نسخه ${tag} در پوشه core/ نصب شد.`,
   startingTranscribe: "در حال شروع تبدیل صدا به زیرنویس...",
   rasterizingStrips: "در حال ساخت تصاویر PNG زیرنویس (رندر دقیق فارسی)...",
+  restartNow: "راه‌اندازی مجدد",
+  tinyasrUpdatedMsg: (tag) => `فایل tinyasr (${tag}) در پوشه core/ به‌روز شد. برای اعمال نسخه جدید، برنامه را راه‌اندازی مجدد کنید.`,
   langToggleText: "EN",
 
   portableStorageTitle: "مسیرهای ذخیره‌سازی پرتابل",

@@ -162,6 +162,7 @@ pub fn run() {
             commands::check_for_updates,
             commands::download_ffmpeg_bundle,
             commands::download_tinyasr_bundle,
+            commands::restart_app,
             commands::check_ffmpeg_status,
             commands::inspect_media_file,
             commands::extract_preview_frame,

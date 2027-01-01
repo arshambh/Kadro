@@ -300,6 +300,7 @@ export default function App() {
   const [banner, setBanner] = useState<{ kind: "error" | "success" | "info"; text: string } | null>(
     null,
   );
+  const [restartRequired, setRestartRequired] = useState(false);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [logFilePath, setLogFilePath] = useState("");
   const [showLogs, setShowLogs] = useState(false);
@@ -1492,7 +1493,11 @@ export default function App() {
     try {
       const tag = await invoke<string>("download_tinyasr_bundle");
       await runUpdateCheck(false);
-      setBanner({ kind: "success", text: `tinyasr (${tag}) installed in core/` });
+      setRestartRequired(true);
+      setBanner({ kind: "success", text: t.tinyasrUpdatedMsg(tag) });
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        new Notification("Kadro", { body: t.tinyasrUpdatedMsg(tag) });
+      }
     } catch (e) {
       setBanner({ kind: "error", text: String(e) });
       setShowLogs(true);
@@ -1500,6 +1505,10 @@ export default function App() {
       setBusy(false);
       setProgress(null);
     }
+  };
+
+  const handleRestartApp = async () => {
+    await invoke("restart_app");
   };
 
   const handleDeleteModel = async (fileName: string) => {
@@ -1713,13 +1722,25 @@ export default function App() {
       {banner && (
         <div className={`toast-banner ${banner.kind}`}>
           <span>{banner.text}</span>
-          <button
-            type="button"
-            style={{ padding: "2px 8px", fontSize: 11 }}
-            onClick={() => setBanner(null)}
-          >
-            {t.dismiss}
-          </button>
+          <div style={{ display: "flex", gap: 6 }}>
+            {restartRequired && (
+              <button
+                type="button"
+                className="primary"
+                style={{ padding: "2px 10px", fontSize: 11 }}
+                onClick={handleRestartApp}
+              >
+                {t.restartNow}
+              </button>
+            )}
+            <button
+              type="button"
+              style={{ padding: "2px 8px", fontSize: 11 }}
+              onClick={() => setBanner(null)}
+            >
+              {t.dismiss}
+            </button>
+          </div>
         </div>
       )}
 

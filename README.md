@@ -39,10 +39,6 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml -p kadro --no-deps --all-targets -- -D warnings
 ```
 
-## Roadmap
-
-See [TODO.md](TODO.md) for the planned **100% client-side Web (WASM)** and **Android** ports, and [AGENTS.md](AGENTS.md) for the full architecture reference.
-
 ## License & Notices
 
 Kadro is licensed under **Apache-2.0**. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party attributions (`tinyasr` Apache-2.0, Silero VAD MIT, Vazirmatn SIL OFL 1.1, FFmpeg).

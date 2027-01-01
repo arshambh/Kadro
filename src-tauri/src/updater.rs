@@ -17,7 +17,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const PINNED_TINYASR_COMMIT: &str = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
 const TINYASR_REPO_URL: &str = "https://github.com/dkaraush/tinyasr";
 const FFMPEG_RELEASE_API: &str = "https://api.github.com/repos/GyanD/codexffmpeg/releases/latest";
-const TINYASR_COMMIT_API: &str = "https://api.github.com/repos/dkaraush/tinyasr/commits/HEAD";
+const KADRO_RELEASES_API: &str = "https://api.github.com/repos/arshambh/Kadro/releases?per_page=10";
+const TINYASR_COMMIT_API: &str = "https://api.github.com/repos/dkaraush/tinyasr/commits?path=src&per_page=1";
 const HF_MODELS_TREE_API: &str =
     "https://huggingface.co/api/models/TelegramMessenger/TinyASR/tree/main/models";
 
@@ -171,7 +172,11 @@ fn check_ffmpeg_update(core_dir: &Path, logger: &AppLogger) -> FfmpegUpdateInfo 
 
 fn check_tinyasr_update(logger: &AppLogger) -> TinyAsrUpdateInfo {
     match fetch_json(TINYASR_COMMIT_API, 12) {
-        Ok(json) => {
+        Ok(raw_json) => {
+            let json = raw_json
+                .as_array()
+                .and_then(|arr| arr.first())
+                .unwrap_or(&raw_json);
             let latest_commit = json
                 .get("sha")
                 .and_then(|v| v.as_str())
@@ -568,6 +573,163 @@ where
         format!("FFmpeg {tag} installed in core/"),
         Some(core_dir.display().to_string()),
     ));
+
+    Ok(tag)
+}
+
+fn tinyasr_asset_and_filename() -> (&'static str, &'static str) {
+    if cfg!(target_os = "windows") {
+        ("tinyasr-windows-x64.dll", "tinyasr.dll")
+    } else if cfg!(target_os = "macos") {
+        ("tinyasr-macos-arm64.dylib", "libtinyasr.dylib")
+    } else {
+        ("tinyasr-linux-x64.so", "libtinyasr.so")
+    }
+}
+
+/// Downloads the latest pre-built `tinyasr` shared library from Kadro's GitHub Releases
+/// (`tinyasr-*` tags built by `.github/workflows/build-tinyasr.yml`) directly into `core/`
+/// without requiring any compilation on the user's machine.
+pub fn download_and_install_tinyasr_lib<F>(
+    core_dir: &Path,
+    cancel_flag: &Arc<AtomicBool>,
+    logger: &AppLogger,
+    mut on_progress: F,
+) -> Result<String, String>
+where
+    F: FnMut(ProgressEvent),
+{
+    let (asset_name, local_name) = tinyasr_asset_and_filename();
+    fs::create_dir_all(core_dir)
+        .map_err(|e| format!("Failed to create core directory {}: {e}", core_dir.display()))?;
+
+    on_progress(ProgressEvent {
+        stage: "tinyasr".to_string(),
+        percent: 5.0,
+        message: "Checking pre-built tinyasr releases...".to_string(),
+        detail: Some(asset_name.to_string()),
+        speed_mbps: None,
+        eta_seconds: None,
+    });
+
+    let releases = fetch_json(KADRO_RELEASES_API, 15)?;
+    let list = releases
+        .as_array()
+        .ok_or_else(|| "Unexpected GitHub releases response".to_string())?;
+
+    let mut found: Option<(String, String, u64)> = None;
+    for rel in list {
+        let tag = rel.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
+        if !tag.starts_with("tinyasr-") {
+            continue;
+        }
+        if let Some(assets) = rel.get("assets").and_then(|v| v.as_array()) {
+            for asset in assets {
+                let name = asset.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                if name.eq_ignore_ascii_case(asset_name)
+                    && let Some(url) = asset.get("browser_download_url").and_then(|v| v.as_str())
+                {
+                    let sz = asset.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+                    found = Some((tag.to_string(), url.to_string(), sz));
+                    break;
+                }
+            }
+        }
+        if found.is_some() {
+            break;
+        }
+    }
+
+    let (tag, url, size_hint) = found.ok_or_else(|| {
+        format!("No pre-built {asset_name} release found yet. Run the GitHub Actions workflow 'Build tinyasr Shared Library' first.")
+    })?;
+
+    logger.info(
+        "tinyasr",
+        format!("Downloading pre-built {asset_name} ({tag}) into {}", core_dir.display()),
+        Some(url.clone()),
+    );
+
+    let agent = http_agent(120);
+    let resp = agent
+        .get(&url)
+        .header("User-Agent", "Kadro/0.1")
+        .call()
+        .map_err(|e| format!("Failed downloading {asset_name}: {e}"))?;
+
+    let total_bytes = resp
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(size_hint);
+
+    let tmp_path = core_dir.join(format!("{local_name}.new"));
+    let dst_path = core_dir.join(local_name);
+    let mut reader = resp.into_body().into_reader();
+    let mut out = File::create(&tmp_path)
+        .map_err(|e| format!("Failed creating temp file {}: {e}", tmp_path.display()))?;
+
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut downloaded = 0u64;
+    let started = std::time::Instant::now();
+
+    loop {
+        if cancel_flag.load(Ordering::Relaxed) {
+            drop(out);
+            let _ = fs::remove_file(&tmp_path);
+            return Err("Cancelled".to_string());
+        }
+        let n = reader.read(&mut buf).map_err(|e| {
+            let _ = fs::remove_file(&tmp_path);
+            format!("Stream error downloading {asset_name}: {e}")
+        })?;
+        if n == 0 {
+            break;
+        }
+        out.write_all(&buf[..n])
+            .map_err(|e| format!("Write error for {local_name}: {e}"))?;
+        downloaded += n as u64;
+        let (speed_mbps, eta_seconds) =
+            compute_speed_and_eta(downloaded, total_bytes, started.elapsed().as_secs_f64());
+        let pct = if total_bytes > 0 {
+            (downloaded as f32 / total_bytes as f32 * 95.0).clamp(5.0, 95.0)
+        } else {
+            50.0
+        };
+        on_progress(ProgressEvent {
+            stage: "tinyasr".to_string(),
+            percent: pct,
+            message: format!("Downloading {local_name} ({tag})..."),
+            detail: Some(format!("{:.2} MiB", downloaded as f64 / (1024.0 * 1024.0))),
+            speed_mbps,
+            eta_seconds,
+        });
+    }
+    out.flush().map_err(|e| format!("Flush error: {e}"))?;
+    drop(out);
+
+    if dst_path.exists() {
+        let _ = fs::remove_file(&dst_path);
+    }
+    fs::rename(&tmp_path, &dst_path)
+        .map_err(|e| format!("Failed moving {local_name} into core/: {e}"))?;
+    fs::write(core_dir.join("tinyasr_version.txt"), format!("{tag}\n").as_bytes())
+        .map_err(|e| format!("Failed writing core/tinyasr_version.txt: {e}"))?;
+
+    logger.info(
+        "tinyasr",
+        format!("Installed pre-built {local_name} ({tag}) in {}", core_dir.display()),
+        Some(dst_path.display().to_string()),
+    );
+    on_progress(ProgressEvent {
+        stage: "tinyasr".to_string(),
+        percent: 100.0,
+        message: format!("{local_name} ({tag}) installed in core/"),
+        detail: Some(dst_path.display().to_string()),
+        speed_mbps: None,
+        eta_seconds: Some(0),
+    });
 
     Ok(tag)
 }

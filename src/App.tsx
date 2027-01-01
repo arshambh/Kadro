@@ -1486,6 +1486,22 @@ export default function App() {
     }
   };
 
+  const handleDownloadTinyasr = async () => {
+    setBusy(true);
+    setBanner(null);
+    try {
+      const tag = await invoke<string>("download_tinyasr_bundle");
+      await runUpdateCheck(false);
+      setBanner({ kind: "success", text: `tinyasr (${tag}) installed in core/` });
+    } catch (e) {
+      setBanner({ kind: "error", text: String(e) });
+      setShowLogs(true);
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  };
+
   const handleDeleteModel = async (fileName: string) => {
     try {
       await invoke("delete_model", { fileName });
@@ -2156,6 +2172,7 @@ export default function App() {
           onClose={() => setShowUpdates(false)}
           onRecheck={() => runUpdateCheck(true)}
           onDownloadFfmpeg={handleDownloadFfmpeg}
+          onDownloadTinyasr={handleDownloadTinyasr}
           onDownloadModel={handleDownloadModel}
         />
       )}

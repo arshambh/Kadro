@@ -11,6 +11,7 @@ interface UpdateModalProps {
   onClose: () => void;
   onRecheck: () => void;
   onDownloadFfmpeg: () => void;
+  onDownloadTinyasr: () => void;
   onDownloadModel: (fileName: string) => void;
 }
 
@@ -22,6 +23,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   onClose,
   onRecheck,
   onDownloadFfmpeg,
+  onDownloadTinyasr,
   onDownloadModel,
 }) => {
   const shortSha = (s: string | null) => (s ? s.slice(0, 7) : "?");
@@ -168,8 +170,18 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   {updates.tinyasr.latestMessage && <> — {updates.tinyasr.latestMessage}</>}
                 </div>
                 {updates.tinyasr.updateAvailable && (
-                  <div style={{ fontSize: 11, color: "#fde68a", lineHeight: 1.5 }}>
-                    {t.tinyasrRebuildNote}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <div style={{ fontSize: 11, color: "#fde68a", lineHeight: 1.5, flex: 1 }}>
+                      {t.tinyasrRebuildNote}
+                    </div>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={onDownloadTinyasr}
+                    >
+                      <Download size={13} /> tinyasr.dll
+                    </button>
                   </div>
                 )}
                 {updates.tinyasr.error && (

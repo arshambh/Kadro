@@ -1,0 +1,108 @@
+name: Build tinyasr Shared Library
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # Daily check at 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+      short_sha: ${{ steps.check.outputs.short_sha }}
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - name: Check latest tinyasr src/ commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(curl -fsSL -H "User-Agent: Kadro-CI" \
+            "https://api.github.com/repos/dkaraush/tinyasr/commits?path=src&per_page=1" \
+            | jq -r '.[0].sha')
+          SHORT_SHA="${SHA:0:7}"
+          TAG="tinyasr-${SHORT_SHA}"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; skipping build."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New tinyasr src/ commit found: ${TAG}; building shared libraries."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check-upstream
+    if: needs.check-upstream.outputs.should_build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: tinyasr-windows-x64.dll
+            built_file: target/release/tinyasr.dll
+          - os: macos-latest
+            artifact: tinyasr-macos-arm64.dylib
+            built_file: target/release/libtinyasr.dylib
+          - os: ubuntu-latest
+            artifact: tinyasr-linux-x64.so
+            built_file: target/release/libtinyasr.so
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout dkaraush/tinyasr at target commit
+        uses: actions/checkout@v4
+        with:
+          repository: dkaraush/tinyasr
+          ref: ${{ needs.check-upstream.outputs.sha }}
+          path: tinyasr
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Enable cdylib crate-type for dynamic loading
+        shell: bash
+        run: |
+          sed -i.bak 's/crate-type = \["rlib", "staticlib"\]/crate-type = ["cdylib"]/' tinyasr/Cargo.toml
+
+      - name: Build tinyasr shared library (c-api)
+        shell: bash
+        working-directory: tinyasr
+        run: cargo build --release --features c-api
+
+      - name: Stage artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "tinyasr/${{ matrix.built_file }}" "dist/${{ matrix.artifact }}"
+          echo "${{ needs.check-upstream.outputs.sha }}" > "dist/tinyasr_version.txt"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/*
+
+  release:
+    needs: [check-upstream, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="tinyasr-${{ needs.check-upstream.outputs.short_sha }}"
+          gh release create "${TAG}" release-assets/* \
+            --title "tinyasr Engine ${TAG}" \
+            --notes "Automated pre-built tinyasr shared libraries (C API) compiled from dkaraush/tinyasr @ ${{ needs.check-upstream.outputs.sha }}."

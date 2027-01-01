@@ -26,7 +26,9 @@ use crate::subtitle::{
     merge_secondary_track, parse_subtitle_file_content, segment_words, to_ass_with_font_support,
     to_srt, to_vtt,
 };
-use crate::updater::{check_all_updates, download_and_install_ffmpeg};
+use crate::updater::{
+    check_all_updates, download_and_install_ffmpeg, download_and_install_tinyasr_lib,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -229,6 +231,26 @@ pub async fn download_ffmpeg_bundle(
     })
     .await
     .map_err(|e| format!("FFmpeg download worker panicked: {e}"))?
+}
+
+#[tauri::command]
+pub async fn download_tinyasr_bundle(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let core_dir = state.paths.core_dir.clone();
+    let cancel = state.cancel_flag.clone();
+    let logger = state.logger.clone();
+    cancel.store(false, Ordering::Relaxed);
+    let app_clone = app.clone();
+
+    tauri::async_runtime::spawn_blocking(move || {
+        download_and_install_tinyasr_lib(&core_dir, &cancel, &logger, |ev| {
+            emit_progress(&app_clone, ev)
+        })
+    })
+    .await
+    .map_err(|e| format!("tinyasr download worker panicked: {e}"))?
 }
 
 #[tauri::command]

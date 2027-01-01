@@ -161,6 +161,7 @@ pub fn run() {
             commands::get_core_dir_path,
             commands::check_for_updates,
             commands::download_ffmpeg_bundle,
+            commands::download_tinyasr_bundle,
             commands::check_ffmpeg_status,
             commands::inspect_media_file,
             commands::extract_preview_frame,

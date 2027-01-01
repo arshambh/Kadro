@@ -26,15 +26,15 @@ Kadro lets you transcribe speech locally across 75 languages (with priority supp
 ## Quick Start (All Operating Systems)
 
 ### Windows
-1. Run **`Install-Windows.bat`** to install frontend packages (`pnpm`/`npm`) and fetch Cargo crates.
-2. Run **`Build-Windows.bat`** to build the standalone executable at **`release\Kadro.exe`**.
+1. Run **`scripts\Install-Windows.bat`** to install frontend packages (`pnpm`/`npm`) and fetch Cargo crates.
+2. Run **`scripts\Build-Windows.bat`** to build the standalone executable at **`release\Kadro.exe`**.
 
 ### macOS
 Prerequisites: `Node.js`, `pnpm`, `Rust`, `Xcode Command Line Tools`, and `ffmpeg` (e.g. `brew install ffmpeg`).
 ```bash
-chmod +x Install-macOS.sh Build-macOS.sh
-./Install-macOS.sh
-./Build-macOS.sh
+chmod +x scripts/Install-macOS.sh scripts/Build-macOS.sh
+./scripts/Install-macOS.sh
+./scripts/Build-macOS.sh
 ```
 The app bundle is generated at `src-tauri/target/release/bundle/macos/Kadro.app`, and portable data lives right beside the `.app` bundle.
 
@@ -42,9 +42,9 @@ The app bundle is generated at `src-tauri/target/release/bundle/macos/Kadro.app`
 Prerequisites: `Node.js`, `pnpm`, `Rust`, `ffmpeg`, and WebKitGTK/Tauri dev packages (Ubuntu/Debian example):
 ```bash
 sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev ffmpeg
-chmod +x Install-Linux.sh Build-Linux.sh
-./Install-Linux.sh
-./Build-Linux.sh
+chmod +x scripts/Install-Linux.sh scripts/Build-Linux.sh
+./scripts/Install-Linux.sh
+./scripts/Build-Linux.sh
 ```
 The binary is built at `src-tauri/target/release/kadro` (and installers under `src-tauri/target/release/bundle/`).
 

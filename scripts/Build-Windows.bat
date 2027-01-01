@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 echo ==================================================
 echo   Kadro - Build Standalone Windows EXE
@@ -9,7 +9,7 @@ echo ==================================================
 echo.
 
 if not exist "node_modules" (
-    echo [ERROR] node_modules not found. Please run install.bat first.
+    echo [ERROR] node_modules not found. Please run Install-Windows.bat first.
     goto :fail
 )
 
@@ -45,8 +45,8 @@ if exist "assets\fonts" (
 echo.
 echo ==================================================
 echo   [OK] EXE built successfully!
-echo   Ready to run: %~dp0release\Kadro.exe
-echo   Source path : %~dp0src-tauri\target\release\kadro.exe
+echo   Ready to run: %CD%\release\Kadro.exe
+echo   Source path : %CD%\src-tauri\target\release\kadro.exe
 echo ==================================================
 echo.
 if /i not "%NO_PAUSE%"=="1" pause

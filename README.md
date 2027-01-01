@@ -28,15 +28,15 @@
 ## شروع سریع (تمام سیستم‌عامل‌ها)
 
 ### Windows
-1. اسکریپت **`Install-Windows.bat`** را اجرا کنید تا پکیج‌های فرانت‌اند (`pnpm`/`npm`) و Crateهای Rust دریافت شوند.
-2. اسکریپت **`Build-Windows.bat`** را اجرا کنید تا فایل اجرایی مستقل در مسیر **`release\Kadro.exe`** ساخته شود.
+1. اسکریپت **`scripts\Install-Windows.bat`** را اجرا کنید تا پکیج‌های فرانت‌اند (`pnpm`/`npm`) و Crateهای Rust دریافت شوند.
+2. اسکریپت **`scripts\Build-Windows.bat`** را اجرا کنید تا فایل اجرایی مستقل در مسیر **`release\Kadro.exe`** ساخته شود.
 
 ### macOS
 پیش‌نیازها: `Node.js`، `pnpm`، `Rust`، `Xcode Command Line Tools` و `ffmpeg` (مثلاً با Homebrew: `brew install ffmpeg`).
 ```bash
-chmod +x Install-macOS.sh Build-macOS.sh
-./Install-macOS.sh
-./Build-macOS.sh
+chmod +x scripts/Install-macOS.sh scripts/Build-macOS.sh
+./scripts/Install-macOS.sh
+./scripts/Build-macOS.sh
 ```
 خروجی `.app` در مسیر `src-tauri/target/release/bundle/macos/Kadro.app` ساخته می‌شود و فایل‌های پرتابل کنار بسته `.app` ذخیره خواهند شد.
 
@@ -44,9 +44,9 @@ chmod +x Install-macOS.sh Build-macOS.sh
 پیش‌نیازها: `Node.js`، `pnpm`، `Rust`، `ffmpeg` و کتابخانه‌های توسعه WebKitGTK/Tauri (مثلاً در Ubuntu/Debian):
 ```bash
 sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev ffmpeg
-chmod +x Install-Linux.sh Build-Linux.sh
-./Install-Linux.sh
-./Build-Linux.sh
+chmod +x scripts/Install-Linux.sh scripts/Build-Linux.sh
+./scripts/Install-Linux.sh
+./scripts/Build-Linux.sh
 ```
 فایل اجرایی در مسیر `src-tauri/target/release/kadro` (و بسته‌ها در `src-tauri/target/release/bundle/`) ساخته می‌شود.
 

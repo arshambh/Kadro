@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 echo "=================================================="
-echo "  Kadro - Build Linux Binary & Packages"
+echo "  Kadro - Build macOS App Bundle"
 echo "=================================================="
 echo
 
 if [ ! -d "node_modules" ]; then
-  echo "[ERROR] node_modules not found. Please run ./Install-Linux.sh first."
+  echo "[ERROR] node_modules not found. Please run ./Install-macOS.sh first."
   exit 1
 fi
 
 if ! command -v cargo >/dev/null 2>&1; then
-  echo "[ERROR] Rust / Cargo not found. Install Rust via https://rustup.rs/"
+  echo "[ERROR] Rust / Cargo not found. Install it via https://rustup.rs/"
   exit 1
 fi
 
@@ -27,6 +27,6 @@ fi
 echo
 echo "=================================================="
 echo "  [OK] Build completed!"
-echo "  Binary  : src-tauri/target/release/kadro"
-echo "  Packages: src-tauri/target/release/bundle/"
+echo "  App bundle: src-tauri/target/release/bundle/macos/Kadro.app"
+echo "  Note: Kadro stores portable data beside Kadro.app."
 echo "=================================================="

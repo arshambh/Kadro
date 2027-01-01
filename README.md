@@ -26,14 +26,15 @@
 ## شروع سریع (تمام سیستم‌عامل‌ها)
 
 ### Windows
-1. اسکریپت **`install.bat`** را اجرا کنید تا پکیج‌های فرانت‌اند (`pnpm`/`npm`) و Crateهای Rust دریافت شوند.
-2. اسکریپت **`build.bat`** را اجرا کنید تا فایل اجرایی مستقل در مسیر **`release\Kadro.exe`** ساخته شود.
+1. اسکریپت **`Install-Windows.bat`** را اجرا کنید تا پکیج‌های فرانت‌اند (`pnpm`/`npm`) و Crateهای Rust دریافت شوند.
+2. اسکریپت **`Build-Windows.bat`** را اجرا کنید تا فایل اجرایی مستقل در مسیر **`release\Kadro.exe`** ساخته شود.
 
 ### macOS
 پیش‌نیازها: `Node.js`، `pnpm`، `Rust`، `Xcode Command Line Tools` و `ffmpeg` (مثلاً با Homebrew: `brew install ffmpeg`).
 ```bash
-pnpm install
-pnpm tauri build
+chmod +x Install-macOS.sh Build-macOS.sh
+./Install-macOS.sh
+./Build-macOS.sh
 ```
 خروجی `.app` در مسیر `src-tauri/target/release/bundle/macos/Kadro.app` ساخته می‌شود و فایل‌های پرتابل کنار بسته `.app` ذخیره خواهند شد.
 
@@ -41,8 +42,9 @@ pnpm tauri build
 پیش‌نیازها: `Node.js`، `pnpm`، `Rust`، `ffmpeg` و کتابخانه‌های توسعه WebKitGTK/Tauri (مثلاً در Ubuntu/Debian):
 ```bash
 sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev ffmpeg
-pnpm install
-pnpm tauri build
+chmod +x Install-Linux.sh Build-Linux.sh
+./Install-Linux.sh
+./Build-Linux.sh
 ```
 فایل اجرایی در مسیر `src-tauri/target/release/kadro` (و بسته‌ها در `src-tauri/target/release/bundle/`) ساخته می‌شود.
 
@@ -93,14 +95,15 @@ Kadro lets you transcribe speech locally across 75 languages (with priority supp
 ## Quick Start (All Operating Systems)
 
 ### Windows
-1. Run **`install.bat`** to install frontend packages (`pnpm`/`npm`) and fetch Cargo crates.
-2. Run **`build.bat`** to build the standalone executable at **`release\Kadro.exe`**.
+1. Run **`Install-Windows.bat`** to install frontend packages (`pnpm`/`npm`) and fetch Cargo crates.
+2. Run **`Build-Windows.bat`** to build the standalone executable at **`release\Kadro.exe`**.
 
 ### macOS
 Prerequisites: `Node.js`, `pnpm`, `Rust`, `Xcode Command Line Tools`, and `ffmpeg` (e.g. `brew install ffmpeg`).
 ```bash
-pnpm install
-pnpm tauri build
+chmod +x Install-macOS.sh Build-macOS.sh
+./Install-macOS.sh
+./Build-macOS.sh
 ```
 The app bundle is generated at `src-tauri/target/release/bundle/macos/Kadro.app`, and portable data lives right beside the `.app` bundle.
 
@@ -108,8 +111,9 @@ The app bundle is generated at `src-tauri/target/release/bundle/macos/Kadro.app`
 Prerequisites: `Node.js`, `pnpm`, `Rust`, `ffmpeg`, and WebKitGTK/Tauri dev packages (Ubuntu/Debian example):
 ```bash
 sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev ffmpeg
-pnpm install
-pnpm tauri build
+chmod +x Install-Linux.sh Build-Linux.sh
+./Install-Linux.sh
+./Build-Linux.sh
 ```
 The binary is built at `src-tauri/target/release/kadro` (and installers under `src-tauri/target/release/bundle/`).
 

@@ -171,7 +171,16 @@ fn check_ffmpeg_update(core_dir: &Path, logger: &AppLogger) -> FfmpegUpdateInfo 
     }
 }
 
-fn check_tinyasr_update(logger: &AppLogger) -> TinyAsrUpdateInfo {
+pub fn read_installed_tinyasr_version(core_dir: &Path) -> Option<String> {
+    fs::read_to_string(core_dir.join("tinyasr_version.txt"))
+        .ok()
+        .map(|s| s.trim().trim_start_matches("tinyasr-").to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn check_tinyasr_update(core_dir: &Path, logger: &AppLogger) -> TinyAsrUpdateInfo {
+    let current_commit = read_installed_tinyasr_version(core_dir)
+        .unwrap_or_else(|| PINNED_TINYASR_COMMIT.to_string());
     match fetch_json(TINYASR_COMMIT_API, 12) {
         Ok(raw_json) => {
             let json = raw_json
@@ -194,15 +203,17 @@ fn check_tinyasr_update(logger: &AppLogger) -> TinyAsrUpdateInfo {
                 .and_then(|v| v.as_str())
                 .and_then(|s| s.lines().next())
                 .map(|s| s.to_string());
-            let update_available = latest_commit
-                .as_deref()
-                .is_some_and(|sha| sha != PINNED_TINYASR_COMMIT);
+            let update_available = latest_commit.as_deref().is_some_and(|sha| {
+                !(sha.eq_ignore_ascii_case(&current_commit)
+                    || sha.starts_with(&current_commit)
+                    || current_commit.starts_with(sha))
+            });
 
             logger.info(
                 "updater",
                 format!(
                     "tinyasr check: current={} latest={} update={update_available}",
-                    &PINNED_TINYASR_COMMIT[..7],
+                    &current_commit[..current_commit.len().min(7)],
                     latest_commit
                         .as_deref()
                         .map(|s| &s[..s.len().min(7)])
@@ -212,7 +223,7 @@ fn check_tinyasr_update(logger: &AppLogger) -> TinyAsrUpdateInfo {
             );
 
             TinyAsrUpdateInfo {
-                current_commit: PINNED_TINYASR_COMMIT.to_string(),
+                current_commit,
                 latest_commit,
                 latest_date,
                 latest_message,
@@ -224,7 +235,7 @@ fn check_tinyasr_update(logger: &AppLogger) -> TinyAsrUpdateInfo {
         Err(e) => {
             logger.warn("updater", "tinyasr commit check failed", Some(e.clone()));
             TinyAsrUpdateInfo {
-                current_commit: PINNED_TINYASR_COMMIT.to_string(),
+                current_commit,
                 latest_commit: None,
                 latest_date: None,
                 latest_message: None,
@@ -316,7 +327,7 @@ pub fn check_all_updates(models_dir: &Path, core_dir: &Path, logger: &AppLogger)
     logger.info("updater", "Checking for FFmpeg, model, and tinyasr updates...", None);
     let ffmpeg = check_ffmpeg_update(core_dir, logger);
     let models = check_models_update(models_dir, logger);
-    let tinyasr = check_tinyasr_update(logger);
+    let tinyasr = check_tinyasr_update(core_dir, logger);
 
     let has_any_action = ffmpeg.needs_download
         || ffmpeg.update_available
